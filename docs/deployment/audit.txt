@@ -1,0 +1,43 @@
+
+# CAMPUS LOST & FOUND SYSTEM
+# PRE-DEPLOYMENT SECURITY AUDIT
+
+## 1. GIT HISTORY SECRET SCAN
+
+Command:
+`git log -p | findstr /i "password secret token api_key"`
+
+Result:
+The scan found environment variable names, password-related code, and a development-only session secret fallback in the Git history.
+
+Review:
+The development-only fallback is not a production credential. No production credentials have been confirmed from this scan. Production secrets must never be committed to Git.
+
+## 2. NPM SECURITY AUDIT
+
+Command:
+`npm audit --audit-level=high`
+
+Result:
+`found 0 vulnerabilities`
+
+Status: PASSED
+
+## 3. PRODUCTION INSTALL AND STARTUP TEST
+
+Command:
+`npm ci --omit=dev`
+
+Result:
+98 packages installed successfully.
+99 packages audited.
+Found 0 vulnerabilities.
+
+Command:
+`npm start`
+
+Result:
+Campus Lost & Found server running at http://localhost:3000
+Database connection established.
+
+Status: PASSED

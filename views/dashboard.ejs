@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard | Campus Lost &amp; Found</title>
-  <link rel="stylesheet" href="/css/app.css?v=5">
+  <link rel="stylesheet" href="/css/app.css?v=18">
 </head>
 
 <body>
@@ -15,7 +15,7 @@
       <div class="dashboard-hero-copy">
         <p class="dashboard-eyebrow"><span></span> Student dashboard</p>
         <h1 id="dashboard-title">
-          Welcome back, <%= typeof user !== 'undefined' && user && user.full_name ? user.full_name : 'Student' %>
+          Welcome, <%= typeof user !== 'undefined' && user && user.full_name ? user.full_name : 'Student' %>!
         </h1>
         <p class="dashboard-intro">
           Keep track of your reports, find recently recovered belongings, and help

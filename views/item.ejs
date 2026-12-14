@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Item Details | Campus Lost &amp; Found</title>
-  <link rel="stylesheet" href="/css/app.css?v=5">
+  <link rel="stylesheet" href="/css/app.css?v=18">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -92,6 +92,7 @@
         : (typeof foundItem !== 'undefined' && foundItem ? foundItem : {});
       const itemId = currentItem.id || currentItem.item_id || '';
       const itemName = currentItem.item_name || currentItem.title || 'Item Details';
+      const itemType = String(currentItem.report_type || currentItem.type || '').toLowerCase();
       const itemStatus = currentItem.status || 'pending';
       const itemCategory = currentItem.category_name || currentItem.category || 'Not specified';
       const itemLocation = currentItem.location || currentItem.found_location || 'Not specified';
@@ -99,6 +100,7 @@
       const itemDate = currentItem.event_date || currentItem.created_at || currentItem.date_reported;
       const canClaim = itemId &&
         String(itemStatus).toLowerCase() === 'approved' &&
+        itemType === 'found' &&
         Number(currentItem.user_id) !== Number(currentUser && currentUser.id);
     %>
 
@@ -150,6 +152,10 @@
           <div class="actions">
             <% if (String(itemStatus).toLowerCase() !== 'approved') { %>
               <span class="notice">This item is not currently available to claim.</span>
+            <% } else if (itemType !== 'found') { %>
+              <span class="notice">Only found-item reports can be claimed.</span>
+            <% } else if (Number(currentItem.user_id) === Number(currentUser && currentUser.id)) { %>
+              <span class="notice">You cannot claim your own report.</span>
             <% } %>
             <a class="button secondary" href="/browse">Back to Items</a>
           </div>

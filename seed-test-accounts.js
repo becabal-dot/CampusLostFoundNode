@@ -20,15 +20,10 @@ const accounts = [
 
 function validateAccounts() {
     for (const account of accounts) {
-        if (!account.name || !account.email || !account.password) {
+        if (!account.email) {
             throw new Error(
-                `Set TEST_${account.role.toUpperCase()}_NAME, ` +
-                `TEST_${account.role.toUpperCase()}_EMAIL, and ` +
-                `TEST_${account.role.toUpperCase()}_PASSWORD in .env.`
+                `Set TEST_${account.role.toUpperCase()}_EMAIL in .env.`
             );
-        }
-        if (account.password.length < 12) {
-            throw new Error(`${account.role} test password must be at least 12 characters.`);
         }
     }
 
@@ -37,8 +32,22 @@ function validateAccounts() {
     }
 }
 
+function validateNewAccount(account) {
+    if (!account.name || !account.password) {
+        throw new Error(
+            `Set TEST_${account.role.toUpperCase()}_NAME and ` +
+            `TEST_${account.role.toUpperCase()}_PASSWORD in .env.`
+        );
+    }
+    if (account.password.length < 12) {
+        throw new Error(`${account.role} test password must be at least 12 characters.`);
+    }
+}
+
 async function createTestAccounts() {
     let connection;
+    const createdRoles = [];
+    const existingRoles = [];
     try {
         validateAccounts();
         connection = await db.getConnection();
@@ -46,25 +55,38 @@ async function createTestAccounts() {
 
         for (const account of accounts) {
             const [existing] = await connection.execute(
-                'SELECT id FROM users WHERE email = ? LIMIT 1',
+                'SELECT id, role FROM users WHERE email = ? LIMIT 1',
                 [account.email]
             );
             if (existing.length > 0) {
-                throw new Error(
-                    `An account already exists for ${account.email}; no accounts were changed.`
-                );
+                if (existing[0].role !== account.role) {
+                    throw new Error(
+                        `The configured ${account.role} email belongs to a different account role; no accounts were changed.`
+                    );
+                }
+                existingRoles.push(account.role);
+                continue;
             }
 
+            validateNewAccount(account);
             const passwordHash = await bcrypt.hash(account.password, 12);
             await connection.execute(
                 `INSERT INTO users (full_name, email, password, role)
                  VALUES (?, ?, ?, ?)`,
                 [account.name, account.email, passwordHash, account.role]
             );
+            createdRoles.push(account.role);
         }
 
         await connection.commit();
-        console.log('Student and admin test accounts created.');
+        if (createdRoles.length > 0) {
+            console.log(`Created test account(s): ${createdRoles.join(', ')}.`);
+        } else {
+            console.log('The configured test accounts already exist; no accounts were changed.');
+        }
+        if (existingRoles.length > 0) {
+            console.log(`Existing account(s) left unchanged: ${existingRoles.join(', ')}.`);
+        }
         console.log('Share their credentials privately; do not commit them.');
     } catch (error) {
         if (connection) await connection.rollback();

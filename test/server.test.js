@@ -97,6 +97,7 @@ test('item and admin views render claim and review forms', async () => {
         item: {
             id: 1,
             user_id: 2,
+            report_type: 'found',
             status: 'approved',
             item_name: 'Keys',
             category: 'Personal Belongings',
@@ -112,6 +113,20 @@ test('item and admin views render claim and review forms', async () => {
     assert.match(itemHtml, /name="verification_answer"/);
     assert.match(itemHtml, /No photo available/);
     assert.doesNotMatch(itemHtml, /🎒/);
+
+    const lostItemHtml = await ejs.renderFile(path.join(viewsPath, 'item.ejs'), {
+        item: {
+            id: 3,
+            user_id: 2,
+            report_type: 'lost',
+            status: 'approved',
+            item_name: 'Blue notebook'
+        },
+        currentUser: { id: 3, role: 'student' },
+        currentPath: '/item/3'
+    });
+    assert.doesNotMatch(lostItemHtml, /action="\/item\/3\/claim"/);
+    assert.match(lostItemHtml, /Only found-item reports can be claimed/);
 
     const adminHtml = await ejs.renderFile(path.join(viewsPath, 'admin.ejs'), {
         items: [{
@@ -155,6 +170,37 @@ test('report form honors the selected lost or found action', async () => {
         assert.match(html, /class="report-hero"/);
         assert.match(html, /class="report-form-card"/);
     }
+});
+
+test('browse empty state explains found-item approval and reporting', async () => {
+    const browsePath = path.join(__dirname, '..', 'views', 'browse.ejs');
+    const html = await ejs.renderFile(browsePath, {
+        items: [],
+        categories: [],
+        search: '',
+        selectedCategory: '',
+        currentUser: { id: 7, role: 'student' },
+        currentPath: '/browse'
+    });
+
+    assert.match(html, /No approved found items match your search/);
+    assert.match(html, /Found reports appear here after an admin approves them/);
+    assert.match(html, /href="\/report\?type=found">Report a found item/);
+});
+
+test('my reports explains that a newly submitted report awaits admin review', async () => {
+    const reportsPath = path.join(__dirname, '..', 'views', 'my-reports.ejs');
+    const html = await ejs.renderFile(reportsPath, {
+        items: [],
+        reportSubmitted: true,
+        currentUser: { id: 7, role: 'student' },
+        currentPath: '/my-reports'
+    });
+
+    assert.match(html, /class="report-submission-notice" role="status"/);
+    assert.match(html, /Report submitted\./);
+    assert.match(html, /pending admin review/);
+    assert.match(html, /will appear in Browse after it is approved/);
 });
 
 test('claims page summarizes statuses and keeps item links', async () => {
@@ -208,7 +254,7 @@ test('dashboard renders the personalized overview and working quick links', asyn
         currentPath: '/dashboard'
     });
 
-    assert.match(html, /Welcome back, Alex Student/);
+    assert.match(html, /Welcome, Alex Student!/);
     assert.match(html, /Available found items/);
     assert.match(html, /Report a lost item/);
     assert.match(html, /href="\/report\?type=lost"/);
