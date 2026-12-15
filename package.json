@@ -5,12 +5,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/server.test.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:server": "node --test test/server.test.js",
     "test:db": "node test-db.js",
     "db:migrate": "node migrate-db.js",
     "seed:test-users": "node seed-test-accounts.js"
-    
   },
   "keywords": [],
   "author": "",
