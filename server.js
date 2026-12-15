@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const session = require('express-session');
+const MySQLStore = require('express-mysql-session')(session);
 const bcrypt = require('bcrypt');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,6 +11,23 @@ const multer = require('multer');
 const db = require('./db');
 
 const app = express();
+const sessionStore = new MySQLStore({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    clearExpired: true,
+    checkExpirationInterval: 15 * 60 * 1000,
+    expiration: 60 * 60 * 1000,
+    createDatabaseTable: true
+});
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    message: 'Campus Lost & Found System is running'
+  });
+});
 const PORT = Number(process.env.PORT) || 3000;
 const SESSION_COOKIE_NAME = 'connect.sid';
 const uploadDirectory = path.join(__dirname, 'public', 'uploads');
@@ -55,13 +73,16 @@ app.use(express.static(__dirname + '/public'));
 
 // Configure session management for secure user logins
 app.use(session({
+    name: SESSION_COOKIE_NAME,
+    store: sessionStore,
     secret: process.env.SESSION_SECRET || 'campus-lost-found-dev-secret',
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        maxAge: 60 * 60 * 1000, // 1 hour session
-        sameSite: 'lax'
+        maxAge: 60 * 60 * 1000,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production'
     }
 }));
 
@@ -849,7 +870,7 @@ app.use((error, req, res, next) => {
 if (require.main === module) {
     app.listen(PORT, () => {
         console.log(
-            'Campus Lost & Found server running at http://localhost:' + PORT
+            'Campus Lost & Found server running on port ' + PORT
         );
         db.getConnection()
             .then((connection) => {
