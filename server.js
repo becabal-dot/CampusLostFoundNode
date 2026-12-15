@@ -240,6 +240,20 @@ function handleReportImageUpload(req, res, next) {
     });
 }
 
+// Helper to fetch item details with reporter name for item view rendering
+async function getItemDetailsById(itemId) {
+    const [items] = await db.execute(
+        `SELECT items.*, users.full_name AS reporter_name
+         FROM items
+         JOIN users ON users.id = items.user_id
+         WHERE items.id = ?
+         LIMIT 1`,
+        [itemId]
+    );
+
+    return items.length > 0 ? items[0] : null;
+}
+
 // ==========================================
 // ROUTES SECTION
 // ==========================================
@@ -499,21 +513,17 @@ app.get('/item/:id', requireLogin, async (req, res) => {
     }
 
     try {
-        // Fetch specific item details including the reporter's name
-        const [items] = await db.execute(
-            `SELECT items.*, users.full_name AS reporter_name
-             FROM items
-             JOIN users ON users.id = items.user_id
-             WHERE items.id = ?
-             LIMIT 1`,
-            [itemId]
-        );
+        const item = await getItemDetailsById(itemId);
 
-        if (items.length === 0) {
+        if (!item) {
             return res.status(404).send('Item not found.');
         }
 
-        res.render('item', { item: items[0] });
+        res.render('item', {
+            item,
+            errorMsg: null,
+            successMsg: null
+        });
     } catch (error) {
         console.error('Item details error:', error);
         res.status(500).send(getDatabaseFailureMessage(error));
@@ -605,50 +615,52 @@ app.post('/report', requireLogin, handleReportImageUpload, async (req, res) => {
     }
 });
 
-// SUBMIT CLAIM (Allows users to claim an approved found item)
+// SUBMIT CLAIM (Allows users to claim an approved found item; handles TC-11 & TC-12)
 app.post('/item/:id/claim', requireLogin, async (req, res) => {
     const itemId = getPositiveInteger(req.params.id);
-    const verificationAnswer = getString(
-        req.body.verification_answer
-    );
+    const baseAnswer = getString(req.body.verification_answer);
+    const contactInfo = getString(req.body.contact_info);
+    const verificationAnswer = contactInfo
+        ? `${baseAnswer} | Contact: ${contactInfo}`
+        : baseAnswer;
 
     if (!itemId) {
         return res.status(404).send('Item not found.');
     }
 
-    if (!verificationAnswer || verificationAnswer.length > 500) {
-        return res.status(400).send(
-            'Please provide valid verification details.'
-        );
-    }
-
     try {
-        // Verify item existence and eligibility for claiming
-        const [items] = await db.execute(
-            `SELECT id, user_id, status
-             FROM items
-             WHERE id = ?
-             LIMIT 1`,
-            [itemId]
-        );
+        const item = await getItemDetailsById(itemId);
 
-        if (items.length === 0) {
+        if (!item) {
             return res.status(404).send('Item not found.');
         }
 
-        if (Number(items[0].user_id) === Number(req.session.user.id)) {
-            return res.status(400).send(
-                'You cannot claim your own report.'
-            );
+        // TC-12: Block self-claim by item owner
+        if (Number(item.user_id) === Number(req.session.user.id)) {
+            return res.status(403).render('item', {
+                item,
+                errorMsg: 'You cannot claim your own reported item.',
+                successMsg: null
+            });
         }
 
-        if (String(items[0].status).toLowerCase() !== 'approved') {
-            return res.status(400).send(
-                'This item is not available to claim.'
-            );
+        if (String(item.status).toLowerCase() !== 'approved') {
+            return res.status(422).render('item', {
+                item,
+                errorMsg: 'This item is not available to claim.',
+                successMsg: null
+            });
         }
 
-        // Prevent duplicate claims by the same user
+        if (!baseAnswer || verificationAnswer.length > 500) {
+            return res.status(422).render('item', {
+                item,
+                errorMsg: 'Please provide valid verification details (up to 500 characters).',
+                successMsg: null
+            });
+        }
+
+        // Prevent duplicate claims by the same user on the same item
         const [existingClaims] = await db.execute(
             `SELECT id
              FROM claims
@@ -658,9 +670,11 @@ app.post('/item/:id/claim', requireLogin, async (req, res) => {
         );
 
         if (existingClaims.length > 0) {
-            return res.status(409).send(
-                'You have already submitted a claim for this item.'
-            );
+            return res.status(409).render('item', {
+                item,
+                errorMsg: 'You have already submitted a claim for this item.',
+                successMsg: null
+            });
         }
 
         // Insert new claim request
@@ -671,10 +685,10 @@ app.post('/item/:id/claim', requireLogin, async (req, res) => {
             [itemId, req.session.user.id, verificationAnswer]
         );
 
-        res.redirect('/my-claims');
+        return res.redirect('/my-claims');
     } catch (error) {
         console.error('Claim submission error:', error);
-        res.status(500).send(getDatabaseFailureMessage(error));
+        return res.status(500).send(getDatabaseFailureMessage(error));
     }
 });
 
