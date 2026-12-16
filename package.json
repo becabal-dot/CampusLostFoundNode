@@ -1,8 +1,12 @@
+
 {
   "name": "campuslostfoundnode",
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "vitest run",
@@ -24,15 +28,23 @@
     "express": "^5.3.0",
     "express-mysql-session": "^3.0.3",
     "express-session": "^1.19.0",
+    "express-mysql-session": "^3.0.3",
     "multer": "^2.4.0",
     "mysql2": "^3.24.6"
   },
   "overrides": {
+feature/ui-improvements
+  "mysql2": "$mysql2"
+},
+  "allowScripts": {
+    "bcrypt@6.0.0": true
+
     "mysql2": "$mysql2"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+main
   }
 }

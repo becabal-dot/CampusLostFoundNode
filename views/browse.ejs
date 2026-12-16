@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Browse Items | Campus Lost &amp; Found</title>
+feature/ui-improvements
+  <link rel="stylesheet" href="/css/app.css?v=18">
+
   <link rel="stylesheet" href="/css/app.css?v=11">
+main
 </head>
 <body>
   <%- include('partials/nav') %>
@@ -67,7 +71,7 @@
               <% } else { %>
                 <span class="item-image-placeholder" aria-label="No item photo">No photo provided</span>
               <% } %>
-              <span class="browse-type-badge"><%= item.report_type || 'Found' %></span>
+              <span class="browse-type-badge browse-type-badge-<%= String(item.report_type || 'Found').toLowerCase() %>"><%= item.report_type || 'Found' %></span>
             </div>
             <div class="browse-item-content">
               <p class="browse-item-category"><%= item.category_name || item.category || 'Uncategorized' %></p>
@@ -104,7 +108,11 @@
             </svg>
           </span>
           <h2>No matching items</h2>
-          <p>Try a different search or category. New approved reports will show here.</p>
+          <p>
+            No approved found items match your search. Found reports appear here after an admin approves them.
+            If you found an item, you can report it for review.
+          </p>
+          <a class="page-primary-button" href="/report?type=found">Report a found item</a>
           <a class="page-secondary-button" href="/browse">Clear filters</a>
         </div>
       <% } %>

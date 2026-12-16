@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Reports | Campus Lost &amp; Found</title>
-  <link rel="stylesheet" href="/css/app.css?v=11">
+  <link rel="stylesheet" href="/css/app.css?v=18">
 </head>
 <body>
   <%- include('partials/nav') %>
@@ -29,6 +29,14 @@
       </div>
       <a href="/report" class="page-primary-button">Create a report <span aria-hidden="true">→</span></a>
     </section>
+
+    <% if (typeof reportSubmitted !== 'undefined' && reportSubmitted) { %>
+      <div class="report-submission-notice" role="status">
+        <strong>Report submitted.</strong>
+        It is pending admin review and will appear in Browse after it is approved.
+        You can check its status below.
+      </div>
+    <% } %>
 
     <section class="records-summary" aria-label="Report summary">
       <article class="records-summary-card records-summary-total">

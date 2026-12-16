@@ -71,6 +71,46 @@ app.set('views', __dirname + '/views');
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(__dirname + '/public'));
 
+feature/ui-improvements
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+
+  if (!process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET is required in production.');
+  }
+}
+
+const sessionStore =
+  process.env.NODE_ENV === 'production'
+    ? new MySQLStore({
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT) || 3306,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME,
+        waitForConnections: true,
+        connectionLimit: 5
+      })
+    : undefined;
+
+const sessionConfig = {
+  secret: process.env.SESSION_SECRET || 'development-only-session-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    maxAge: 60 * 60 * 1000,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production'
+  }
+};
+
+if (sessionStore) {
+  sessionConfig.store = sessionStore;
+}
+
+app.use(session(sessionConfig));
+=======
 // Configure session management for secure user logins
 app.use(session({
     name: SESSION_COOKIE_NAME,
@@ -85,6 +125,7 @@ app.use(session({
         secure: process.env.NODE_ENV === 'production'
     }
 }));
+main
 
 // Global middleware to make user data accessible in all EJS templates
 app.use((req, res, next) => {
@@ -459,9 +500,13 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         res.status(500).send(getDatabaseFailureMessage(error));
     }
 });
+feature/ui-improvements
+// BROWSE ITEMS
+// BROWSE ITEMS
 
 // BROWSE ITEMS (Protected Route)
 app.get('/browse', requireLogin, async (req, res) => {
+main
     try {
         const search = getString(req.query.search);
         const selectedCategory = getString(req.query.category);
@@ -473,6 +518,7 @@ app.get('/browse', requireLogin, async (req, res) => {
                     color, brand, location, event_date, image, status, created_at
              FROM items
              WHERE LOWER(status) = 'approved'
+               AND LOWER(report_type) = 'found'
                AND (? = '' OR category = ?)
                AND (
                     item_name LIKE ?
@@ -489,6 +535,7 @@ app.get('/browse', requireLogin, async (req, res) => {
             `SELECT DISTINCT category
              FROM items
              WHERE LOWER(status) = 'approved'
+               AND LOWER(report_type) = 'found'
              ORDER BY category`
         );
 
@@ -528,6 +575,12 @@ app.get('/item/:id', requireLogin, async (req, res) => {
         console.error('Item details error:', error);
         res.status(500).send(getDatabaseFailureMessage(error));
     }
+});
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'ok',
+        message: 'Campus Lost & Found System is running'
+    });
 });
 
 // REPORT FORM PAGE
@@ -603,6 +656,7 @@ app.post('/report', requireLogin, handleReportImageUpload, async (req, res) => {
             ]
         );
 
+        req.session.reportSubmitted = true;
         res.redirect('/my-reports');
     } catch (error) {
         console.error('Report submission error:', error);
@@ -629,7 +683,18 @@ app.post('/item/:id/claim', requireLogin, async (req, res) => {
     }
 
     try {
+feature/ui-improvements
+        // Verify item existence and eligibility for claiming
+        const [items] = await db.execute(
+            `SELECT id, user_id, report_type, status
+             FROM items
+             WHERE id = ?
+             LIMIT 1`,
+            [itemId]
+        );
+
         const item = await getItemDetailsById(itemId);
+ main
 
         if (!item) {
             return res.status(404).send('Item not found.');
@@ -660,7 +725,19 @@ app.post('/item/:id/claim', requireLogin, async (req, res) => {
             });
         }
 
+ feature/ui-improvements
+feature/ui-improvements
+        if (String(items[0].report_type).toLowerCase() !== 'found') {
+            return res.status(400).send(
+                'Only found-item reports can be claimed.'
+            );
+        }
+
+        // Prevent duplicate claims by the same user
+      main
+
         // Prevent duplicate claims by the same user on the same item
+main
         const [existingClaims] = await db.execute(
             `SELECT id
              FROM claims
@@ -704,7 +781,10 @@ app.get('/my-reports', requireLogin, async (req, res) => {
             [req.session.user.id]
         );
 
-        res.render('my-reports', { items });
+        const reportSubmitted = req.session.reportSubmitted === true;
+        delete req.session.reportSubmitted;
+
+        res.render('my-reports', { items, reportSubmitted });
     } catch (error) {
         console.error('My reports error:', error);
         res.status(500).send(getDatabaseFailureMessage(error));

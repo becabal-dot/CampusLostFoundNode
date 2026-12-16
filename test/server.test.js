@@ -90,6 +90,25 @@ describe('Server and EJS views', () => {
         expect(adminNav).toMatch(/href="\/logout"/);
     });
 
+feature/ui-improvements
+test('item and admin views render claim and review forms', async () => {
+    const viewsPath = path.join(__dirname, '..', 'views');
+    const itemHtml = await ejs.renderFile(path.join(viewsPath, 'item.ejs'), {
+        item: {
+            id: 1,
+            user_id: 2,
+            report_type: 'found',
+            status: 'approved',
+            item_name: 'Keys',
+            category: 'Personal Belongings',
+            location: 'Library',
+            description: 'Keyring',
+            event_date: '2026-10-01',
+            reporter_name: 'Alex'
+        },
+        currentUser: { id: 3, role: 'student' },
+        currentPath: '/item/1'
+
     it('item and admin views render claim and review forms', async () => {
         const viewsPath = path.join(__dirname, '..', 'views');
         const itemHtml = await ejs.renderFile(path.join(viewsPath, 'item.ejs'), {
@@ -134,7 +153,42 @@ describe('Server and EJS views', () => {
         expect(adminHtml).toContain('src="/uploads/123e4567-e89b-12d3-a456-426614174000.jpg"');
         expect(adminHtml).toMatch(/action="\/admin\/items\/1\/status"/);
         expect(adminHtml).toMatch(/action="\/admin\/claims\/2\/status"/);
+ main
     });
+
+feature/ui-improvements
+    const lostItemHtml = await ejs.renderFile(path.join(viewsPath, 'item.ejs'), {
+        item: {
+            id: 3,
+            user_id: 2,
+            report_type: 'lost',
+            status: 'approved',
+            item_name: 'Blue notebook'
+        },
+        currentUser: { id: 3, role: 'student' },
+        currentPath: '/item/3'
+    });
+    assert.doesNotMatch(lostItemHtml, /action="\/item\/3\/claim"/);
+    assert.match(lostItemHtml, /Only found-item reports can be claimed/);
+
+    const adminHtml = await ejs.renderFile(path.join(viewsPath, 'admin.ejs'), {
+        items: [{
+            id: 1,
+            item_name: 'Keys',
+            report_type: 'found',
+            category: 'Personal Belongings',
+            reporter_name: 'Alex',
+            status: 'pending',
+            image: '/uploads/123e4567-e89b-12d3-a456-426614174000.jpg'
+        }],
+        claims: [{ id: 2, item_name: 'Keys', claimant_name: 'Sam', verification_answer: 'Blue keychain', status: 'pending' }],
+        totalReports: 1,
+        pendingReports: 1,
+        approvedItems: 0,
+        totalClaims: 1,
+        pendingClaimCount: 1,
+        currentUser: { id: 1, role: 'admin' },
+        currentPath: '/admin'
 
     it('report form honors the selected lost or found action', async () => {
         const reportPath = path.join(__dirname, '..', 'views', 'report.ejs');
@@ -154,6 +208,7 @@ describe('Server and EJS views', () => {
             expect(html).toMatch(/class="report-hero"/);
             expect(html).toMatch(/class="report-form-card"/);
         }
+ main
     });
 
     it('claims page summarizes statuses and keeps item links', async () => {
@@ -181,6 +236,62 @@ describe('Server and EJS views', () => {
             currentPath: '/my-claims'
         });
 
+feature/ui-improvements
+test('browse empty state explains found-item approval and reporting', async () => {
+    const browsePath = path.join(__dirname, '..', 'views', 'browse.ejs');
+    const html = await ejs.renderFile(browsePath, {
+        items: [],
+        categories: [],
+        search: '',
+        selectedCategory: '',
+        currentUser: { id: 7, role: 'student' },
+        currentPath: '/browse'
+    });
+
+    assert.match(html, /No approved found items match your search/);
+    assert.match(html, /Found reports appear here after an admin approves them/);
+    assert.match(html, /href="\/report\?type=found">Report a found item/);
+});
+
+test('my reports explains that a newly submitted report awaits admin review', async () => {
+    const reportsPath = path.join(__dirname, '..', 'views', 'my-reports.ejs');
+    const html = await ejs.renderFile(reportsPath, {
+        items: [],
+        reportSubmitted: true,
+        currentUser: { id: 7, role: 'student' },
+        currentPath: '/my-reports'
+    });
+
+    assert.match(html, /class="report-submission-notice" role="status"/);
+    assert.match(html, /Report submitted\./);
+    assert.match(html, /pending admin review/);
+    assert.match(html, /will appear in Browse after it is approved/);
+});
+
+test('claims page summarizes statuses and keeps item links', async () => {
+    const claimsPath = path.join(__dirname, '..', 'views', 'claims.ejs');
+    const claimsHtml = await ejs.renderFile(claimsPath, {
+        claims: [
+            {
+                id: 4,
+                item_id: 12,
+                item_name: 'Blue backpack',
+                status: 'pending',
+                verification_answer: 'A small stitched patch',
+                created_at: '2026-10-15'
+            },
+            {
+                id: 5,
+                item_id: 13,
+                item_name: 'Notebook',
+                status: 'approved',
+                verification_answer: 'My name is on the cover',
+                created_at: '2026-10-16'
+            }
+        ],
+        currentUser: { id: 7, role: 'student' },
+        currentPath: '/my-claims'
+
         expect(claimsHtml).toMatch(/Awaiting review/);
         expect(claimsHtml).toMatch(/Approved claims/);
         expect(claimsHtml).toMatch(/A small stitched patch/);
@@ -194,6 +305,7 @@ describe('Server and EJS views', () => {
         });
         expect(emptyClaimsHtml).toMatch(/No claims yet/);
         expect(emptyClaimsHtml).toMatch(/href="\/browse"/);
+main
     });
 
     it('dashboard renders the personalized overview and working quick links', async () => {
@@ -241,11 +353,27 @@ describe('Server and EJS views', () => {
             currentPath: '/item/9'
         };
 
+feature/ui-improvements
+    assert.match(html, /Welcome, Alex Student!/);
+    assert.match(html, /Available found items/);
+    assert.match(html, /Report a lost item/);
+    assert.match(html, /href="\/report\?type=lost"/);
+    assert.match(html, /href="\/report\?type=found"/);
+    for (const href of ['/browse', '/my-reports', '/my-claims']) {
+        assert.ok(html.includes(`href="${href}"`));
+    }
+    assert.match(html, /dashboard-hero/);
+    assert.match(html, /dashboard-stats/);
+    assert.match(html, /dashboard-actions/);
+    assert.doesNotMatch(html, /🎒|🔎|📋|🤝/);
+});
+
         const itemHtml = await ejs.renderFile(path.join(viewsPath, 'item.ejs'), {
             ...commonData,
             item
         });
         expect(itemHtml).toContain(`src="${image}"`);
+ main
 
         const browseHtml = await ejs.renderFile(path.join(viewsPath, 'browse.ejs'), {
             ...commonData,
