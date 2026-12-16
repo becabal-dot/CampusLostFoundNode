@@ -1,0 +1,20 @@
+Peer Evaluation
+Submit privately to the instructor. Do not put this file in the team repository.
+
+Rate each groupmate, not yourself:
+4 = consistently
+3 = usually
+2 = sometimes
+1 = rarely
+
+Criterion | Groupmate 1 | Groupmate 2
+Delivered assigned tasks on time
+Quality of commits and pull requests
+Reviewed others' pull requests carefully
+Took a fair share of testing and documentation
+Communicated problems early
+Respectful, gender-fair, inclusive conduct
+
+Examples:
+- Required only for ratings of 1, 2, or 4.
+- Give a concrete example for every rating of 1, 2, or 4.

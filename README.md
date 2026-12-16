@@ -135,6 +135,27 @@ Before submitting, confirm the application starts, the database is populated
 with private test accounts, the instructor can access GitHub, and all members
 can explain their own contributions.
 
+## Round 2 materials
+
+- [Critique-to-change table](./docs/round2/critique-to-change.md)
+- [UAT record](./docs/round2/uat.md)
+- [Simulated UAT planning draft](./docs/round2/uat-simulated.md)
+- [Defect and enhancement log](./docs/round2/defect-log.md)
+- [Round 2 critique draft](./docs/round2/critique-draft.md)
+- [Submission checklist](./docs/round2/submission-checklist.md)
+
+## Known issues
+
+- The Round 1 critique, real UAT session evidence, and the counterpart-system
+  URL were not available in the workspace. The Round 2 evidence files remain
+  explicitly marked for completion rather than containing fabricated findings.
+- The repository URL placeholder in the GitHub collaboration checklist must be
+  replaced with the team's final repository URL before submission.
+- The deployed venue URL, venue-network rehearsal, and local fallback are not
+  yet recorded as evidence.
+- No GitHub issues or real Round 1 critique items are currently available in
+  the repository. Issue and merged-PR evidence must be added before submission.
+
 ## AI assistance disclosure
 
 AI assistance was used to repair the Express server, align report input limits
