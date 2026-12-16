@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,6 +29,12 @@
       background: #e8efff; min-height: 350px; display: grid;
       place-items: center; font-size: 90px;
     }
+    .visual img {
+      max-width: 100%; max-height: 100%; object-fit: cover; display: block;
+    }
+    .item-image-placeholder {
+      font-size: 16px; color: #64748b; padding: 20px; text-align: center;
+    }
     .content { padding: 34px; min-width: 0; }
     .tag {
       display: inline-block; background: #e7f7ed; color: #207344;
@@ -45,15 +50,18 @@
     }
     .detail-row span:first-child { color: #718096; }
     .detail-row span:last-child { font-weight: bold; text-align: right; overflow-wrap: anywhere; }
-    .actions { margin-top: 25px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .actions { margin-top: 25px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .claim-form { margin-top: 25px; }
-    .claim-form label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 9px; }
-    .claim-form textarea {
-      width: 100%; min-height: 100px; padding: 12px 13px;
+    .form-field { margin-bottom: 14px; }
+    .claim-form label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 8px; }
+    .claim-form textarea,
+    .claim-form input[type="text"] {
+      width: 100%; padding: 12px 13px;
       border: 1px solid #d9dfeb; border-radius: 8px;
-      font: inherit; resize: vertical;
+      font: inherit;
     }
-    .claim-form button { margin-top: 12px; }
+    .claim-form textarea { min-height: 100px; resize: vertical; }
+    .claim-form button { margin-top: 6px; }
     .button {
       display: inline-block; padding: 13px 19px; border-radius: 8px;
       text-decoration: none; font-size: 14px; font-weight: bold; text-align: center;
@@ -67,6 +75,16 @@
       background: #fff8e6; border: 1px solid #f4dfaa; color: #805b10;
       border-radius: 9px; padding: 13px; font-size: 13px;
       line-height: 1.6; margin-top: 20px;
+    }
+    .alert-error {
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+      border-radius: 9px; padding: 13px; font-size: 13px;
+      line-height: 1.5; margin-top: 18px;
+    }
+    .alert-success {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      border-radius: 9px; padding: 13px; font-size: 13px;
+      line-height: 1.5; margin-top: 18px;
     }
     footer { text-align: center; color: #8792a5; font-size: 12px; padding: 25px; }
     @media (max-width: 700px) {
@@ -87,6 +105,7 @@
     <a class="back" href="/browse">← Back to Browse Items</a>
 
     <%
+      const activeUser = typeof currentUser !== 'undefined' && currentUser ? currentUser : null;
       const currentItem = typeof item !== 'undefined' && item
         ? item
         : (typeof foundItem !== 'undefined' && foundItem ? foundItem : {});
@@ -98,10 +117,19 @@
       const itemLocation = currentItem.location || currentItem.found_location || 'Not specified';
       const itemDescription = currentItem.description || 'No description provided.';
       const itemDate = currentItem.event_date || currentItem.created_at || currentItem.date_reported;
+feature/ui-improvements
       const canClaim = itemId &&
         String(itemStatus).toLowerCase() === 'approved' &&
         itemType === 'found' &&
         Number(currentItem.user_id) !== Number(currentUser && currentUser.id);
+
+      const ownerId = currentItem.user_id ?? currentItem.reported_by ?? null;
+      const isOwner = Boolean(activeUser && ownerId !== null && Number(activeUser.id) === Number(ownerId));
+      const isApproved = String(itemStatus).toLowerCase() === 'approved';
+      const canClaim = Boolean(itemId && activeUser && isApproved && !isOwner);
+      const claimError = typeof errorMsg !== 'undefined' && errorMsg ? errorMsg : null;
+      const claimSuccess = typeof successMsg !== 'undefined' && successMsg ? successMsg : null;
+main
     %>
 
     <section class="item-panel">
@@ -141,16 +169,48 @@
           </div>
         </div>
 
+        <% if (claimError) { %>
+          <div class="alert-error" role="alert"><%= claimError %></div>
+        <% } %>
+
+        <% if (claimSuccess) { %>
+          <div class="alert-success" role="status"><%= claimSuccess %></div>
+        <% } %>
+
         <% if (canClaim) { %>
           <form class="claim-form" action="/item/<%= itemId %>/claim" method="POST">
-            <label for="verification_answer">How can you verify this item is yours?</label>
-            <textarea id="verification_answer" name="verification_answer"
-                      maxlength="500" required></textarea>
+            <div class="form-field">
+              <label for="verification_answer">How can you verify this item is yours? *</label>
+              <textarea
+                id="verification_answer"
+                name="verification_answer"
+                maxlength="500"
+                required
+                placeholder="Describe unique marks, contents, or details only the real owner knows"
+              ></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="contact_info">Contact Info *</label>
+              <input
+                type="text"
+                id="contact_info"
+                name="contact_info"
+                maxlength="120"
+                required
+                placeholder="e.g., 09170001111 or institutional email"
+              />
+            </div>
+
             <button class="button primary" type="submit">Submit Claim</button>
           </form>
         <% } else { %>
           <div class="actions">
-            <% if (String(itemStatus).toLowerCase() !== 'approved') { %>
+            <% if (!activeUser) { %>
+              <a class="button primary" href="/login">Log in to Claim</a>
+            <% } else if (isOwner) { %>
+              <span class="notice">You cannot submit an ownership claim on your own reported item.</span>
+            <% } else if (!isApproved) { %>
               <span class="notice">This item is not currently available to claim.</span>
             <% } else if (itemType !== 'found') { %>
               <span class="notice">Only found-item reports can be claimed.</span>
