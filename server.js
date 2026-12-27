@@ -11,23 +11,6 @@ const multer = require('multer');
 const db = require('./db');
 
 const app = express();
-const sessionStore = new MySQLStore({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    clearExpired: true,
-    checkExpirationInterval: 15 * 60 * 1000,
-    expiration: 60 * 60 * 1000,
-    createDatabaseTable: true
-});
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    message: 'Campus Lost & Found System is running'
-  });
-});
 const PORT = Number(process.env.PORT) || 3000;
 const SESSION_COOKIE_NAME = 'connect.sid';
 const uploadDirectory = path.join(__dirname, 'public', 'uploads');
@@ -65,56 +48,48 @@ const reportImageUpload = multer({
 
 // Set EJS as the template engine for rendering views
 app.set('view engine', 'ejs');
-app.set('views', __dirname + '/views');
+app.set('views', path.join(__dirname, 'views'));
 
 // Middleware to parse form data and serve static files (CSS, images)
 app.use(express.urlencoded({ extended: false }));
-app.use(express.static(__dirname + '/public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
-feature/ui-improvements
+// Production proxy & session secret validation
 if (process.env.NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
+    app.set('trust proxy', 1);
 
-  if (!process.env.SESSION_SECRET) {
-    throw new Error('SESSION_SECRET is required in production.');
-  }
+    if (!process.env.SESSION_SECRET) {
+        throw new Error('SESSION_SECRET is required in production.');
+    }
 }
 
-const sessionStore =
-  process.env.NODE_ENV === 'production'
+// Configure session store (MySQL in production or when DB credentials are present)
+const useMySqlSessionStore =
+    process.env.NODE_ENV === 'production' ||
+    Boolean(process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME);
+
+const sessionStore = useMySqlSessionStore
     ? new MySQLStore({
         host: process.env.DB_HOST,
         port: Number(process.env.DB_PORT) || 3306,
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
+        clearExpired: true,
+        checkExpirationInterval: 15 * 60 * 1000,
+        expiration: 60 * 60 * 1000,
+        createDatabaseTable: true,
         waitForConnections: true,
-        connectionLimit: 5
-      })
+        connectionLimit: 5,
+        ...(process.env.DB_SSL === 'true'
+            ? { ssl: { rejectUnauthorized: false } }
+            : {})
+    })
     : undefined;
 
-const sessionConfig = {
-  secret: process.env.SESSION_SECRET || 'development-only-session-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    maxAge: 60 * 60 * 1000,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production'
-  }
-};
-
-if (sessionStore) {
-  sessionConfig.store = sessionStore;
-}
-
-app.use(session(sessionConfig));
-=======
 // Configure session management for secure user logins
-app.use(session({
+const sessionConfig = {
     name: SESSION_COOKIE_NAME,
-    store: sessionStore,
     secret: process.env.SESSION_SECRET || 'campus-lost-found-dev-secret',
     resave: false,
     saveUninitialized: false,
@@ -124,8 +99,13 @@ app.use(session({
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production'
     }
-}));
-main
+};
+
+if (sessionStore) {
+    sessionConfig.store = sessionStore;
+}
+
+app.use(session(sessionConfig));
 
 // Global middleware to make user data accessible in all EJS templates
 app.use((req, res, next) => {
@@ -298,6 +278,14 @@ async function getItemDetailsById(itemId) {
 // ==========================================
 // ROUTES SECTION
 // ==========================================
+
+// HEALTH CHECK
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'ok',
+        message: 'Campus Lost & Found System is running'
+    });
+});
 
 // HOME PAGE
 app.get('/', (req, res) => {
@@ -500,13 +488,9 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         res.status(500).send(getDatabaseFailureMessage(error));
     }
 });
-feature/ui-improvements
-// BROWSE ITEMS
-// BROWSE ITEMS
 
 // BROWSE ITEMS (Protected Route)
 app.get('/browse', requireLogin, async (req, res) => {
-main
     try {
         const search = getString(req.query.search);
         const selectedCategory = getString(req.query.category);
@@ -575,12 +559,6 @@ app.get('/item/:id', requireLogin, async (req, res) => {
         console.error('Item details error:', error);
         res.status(500).send(getDatabaseFailureMessage(error));
     }
-});
-app.get('/health', (req, res) => {
-    res.status(200).json({
-        status: 'ok',
-        message: 'Campus Lost & Found System is running'
-    });
 });
 
 // REPORT FORM PAGE
@@ -683,18 +661,7 @@ app.post('/item/:id/claim', requireLogin, async (req, res) => {
     }
 
     try {
-feature/ui-improvements
-        // Verify item existence and eligibility for claiming
-        const [items] = await db.execute(
-            `SELECT id, user_id, report_type, status
-             FROM items
-             WHERE id = ?
-             LIMIT 1`,
-            [itemId]
-        );
-
         const item = await getItemDetailsById(itemId);
- main
 
         if (!item) {
             return res.status(404).send('Item not found.');
@@ -717,6 +684,10 @@ feature/ui-improvements
             });
         }
 
+        if (String(item.report_type).toLowerCase() !== 'found') {
+            return res.status(400).send('Only found-item reports can be claimed.');
+        }
+
         if (!baseAnswer || verificationAnswer.length > 500) {
             return res.status(422).render('item', {
                 item,
@@ -725,19 +696,7 @@ feature/ui-improvements
             });
         }
 
- feature/ui-improvements
-feature/ui-improvements
-        if (String(items[0].report_type).toLowerCase() !== 'found') {
-            return res.status(400).send(
-                'Only found-item reports can be claimed.'
-            );
-        }
-
-        // Prevent duplicate claims by the same user
-      main
-
         // Prevent duplicate claims by the same user on the same item
-main
         const [existingClaims] = await db.execute(
             `SELECT id
              FROM claims
